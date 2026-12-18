@@ -7,72 +7,88 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
-:root{
-  --bg:var(--tg-theme-bg-color,#fff); --fg:var(--tg-theme-text-color,#111);
-  --hint:var(--tg-theme-hint-color,#7a7a85); --card:var(--tg-theme-secondary-bg-color,#f2f3f5);
-  --btn:var(--tg-theme-button-color,#2f7cf6); --btnfg:var(--tg-theme-button-text-color,#fff);
-  --ok:#2bb673; --bad:#e5484d; --c1:#7c5cff; --c2:#19b5a5; --c3:#f5a524;
-}
+:root{--bg:#f2f5fa;--card:#fff;--fg:#14213d;--hint:#7a8697;--line:#e6ebf3;--field:#f2f5fa;--shadow:0 1px 2px rgba(20,33,61,.05),0 8px 24px rgba(20,33,61,.06);
+  --btn:#2563eb;--ok:#16a34a;--bad:#e5484d;--c1:#7c5cff;--c2:#14b8a6;--c3:#f59e0b;--hero:linear-gradient(165deg,#1d4ed8 0%,#3b82f6 100%)}
+:root[data-theme=dark]{--bg:#0d1320;--card:#172033;--fg:#eef2f9;--hint:#8c98ad;--line:#243049;--field:#0d1320;--shadow:none;--hero:linear-gradient(165deg,#1e3a8a 0%,#2563eb 100%)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:14px 14px 80px}
-h1{font-size:20px;margin:4px 0 12px}
-h2{font-size:15px;margin:22px 0 8px;color:var(--hint);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
-.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px}
-.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.big{font-size:26px;font-weight:700}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;padding:0 14px 90px;font-variant-numeric:tabular-nums}
+h2{font-size:13px;margin:26px 4px 10px;color:var(--hint);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.card{background:var(--card);border-radius:22px;padding:18px;margin-bottom:12px;box-shadow:var(--shadow)}
 .hint{color:var(--hint);font-size:13px}
-.bar{height:10px;border-radius:6px;background:rgba(127,127,127,.25);overflow:hidden;margin:8px 0 6px}
-.bar>i{display:block;height:100%;border-radius:6px}
 .ok{color:var(--ok)} .bad{color:var(--bad)}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
-input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;min-width:0;min-height:46px}
-select,input{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid rgba(127,127,127,.35);border-radius:10px;padding:11px;margin:4px 0 10px}
-label{font-size:13px;color:var(--hint)}
-button{font:inherit;border:0;border-radius:12px;padding:13px;width:100%;background:var(--btn);color:var(--btnfg);font-weight:600}
-button.ghost{background:transparent;color:var(--btn);padding:6px;width:auto;font-weight:500}
-.chips{display:flex;gap:8px;margin:-2px 0 10px}
-.chips button{background:var(--bg);color:var(--fg);border:1px solid rgba(127,127,127,.35);padding:8px;font-weight:500}
-.item{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid rgba(127,127,127,.18)}
+
+/* tepadagi katta kartochka */
+.hero{background:var(--hero);color:#fff;margin:0 -14px 14px;padding:26px 20px 0;border-radius:0 0 30px 30px;text-align:center;overflow:hidden}
+.hero .lbl{opacity:.8;font-size:14px}
+.hero .num{font-size:40px;font-weight:800;letter-spacing:-.02em;margin:2px 0 10px}
+.hero .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.hero .chip{background:rgba(255,255,255,.16);border-radius:999px;padding:6px 12px;font-size:13px}
+.hero .plot{position:relative;height:110px;margin:10px -20px 0}
+
+/* filial kartochkasi */
+.br{display:flex;gap:16px;align-items:center}
+.ring{position:relative;width:76px;height:76px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px}
+.br .name{font-weight:700;font-size:15px}
+.br .amt{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+
+/* yozish */
+.seg{display:flex;gap:6px;background:var(--field);padding:4px;border-radius:14px;margin-bottom:12px}
+.seg button{flex:1;background:transparent;color:var(--hint);padding:10px 4px;border-radius:11px;font-size:14px}
+.seg button.on{background:var(--card);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+input{width:100%;font:inherit;color:var(--fg);background:var(--field);border:0;border-radius:14px;padding:14px;margin:0 0 10px;min-width:0;-webkit-appearance:none;appearance:none}
+input.amount{font-size:26px;font-weight:700;text-align:center}
+label{display:block;font-size:12px;color:var(--hint);margin:4px 2px}
+button{font:inherit;border:0;border-radius:14px;padding:14px;width:100%;background:var(--btn);color:#fff;font-weight:700}
+button.ghost{background:transparent;color:var(--btn);padding:6px 4px;width:auto;font-weight:500}
+.chips2{display:flex;gap:8px;margin-bottom:10px}
+.chips2 button{background:var(--field);color:var(--fg);padding:10px 4px;font-weight:600;font-size:14px}
+.item{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
 .item:last-child{border:0}
-canvas{max-height:260px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+details summary{cursor:pointer;color:var(--hint);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin:26px 4px 10px;list-style:none}
+canvas{max-width:100%}
 </style>
 </head>
 <body>
-<h1>💰 Qarz nazorati</h1>
 
-<div class="card">
-  <div class="hint">Umumiy ostatka (ishxonada)</div>
-  <div class="big" id="total">—</div>
-  <div class="hint" id="totalSub" style="white-space:pre-line"></div>
+<div class="hero">
+  <div class="lbl">Umumiy ostatka (ishxonada)</div>
+  <div class="num" id="total">—</div>
+  <div class="chips" id="chips"></div>
+  <div class="plot"><canvas id="c0"></canvas></div>
 </div>
 
 <div id="branches"></div>
 
-<h2>Yozib qo'yish</h2>
+<h2>Olingan pulni yozish</h2>
 <div class="card">
-  <label>Filial</label><select id="fBranch"></select>
-  <label>Olingan summa (so'm)</label>
-  <input id="fAmount" type="number" inputmode="numeric" placeholder="100000">
-  <div class="chips"><button data-a="100000">100 ming</button><button data-a="200000">200 ming</button><button data-a="300000">300 ming</button></div>
-  <label>Sana</label><input id="fDate" type="date">
+  <div class="seg" id="seg"></div>
+  <input id="fAmount" class="amount" type="number" inputmode="numeric" placeholder="100 000">
+  <div class="chips2"><button data-a="100000">100 ming</button><button data-a="200000">200 ming</button><button data-a="300000">300 ming</button></div>
+  <input id="fDate" type="date">
   <button id="save">Saqlash</button>
-  <div class="hint" id="msg" style="margin-top:8px;min-height:18px"></div>
+  <div class="hint" id="msg" style="margin-top:8px;min-height:18px;text-align:center"></div>
 </div>
 
-<h2>Grafiklar</h2>
-<div class="card"><div class="hint" style="margin-bottom:6px">Filiallar bo'yicha: olingan va qolgan</div><canvas id="c1"></canvas></div>
-<div class="card"><div class="hint" style="margin-bottom:6px">Oxirgi 14 kun: har kuni olingan (reja — chiziq)</div><canvas id="c2"></canvas></div>
-<div class="card"><div class="hint" style="margin-bottom:6px">Qarz qanday kamayyapti (ostatka dinamikasi)</div><canvas id="c3"></canvas></div>
+<h2>Filiallar bo'yicha</h2>
+<div class="card"><canvas id="c1" height="210"></canvas></div>
+<h2>Qarz qanday kamayyapti</h2>
+<div class="card"><canvas id="c3" height="210"></canvas></div>
 
 <h2>Oxirgi yozuvlar</h2>
 <div class="card" id="list"></div>
 
-<h2>Sozlamalar</h2>
-<div class="card" id="settings"></div>
+<details>
+  <summary>Sozlamalar</summary>
+  <div class="card" id="settings"></div>
+</details>
 
 <script>
 const tg = window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+const dark = (tg?.colorScheme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+try { tg?.setHeaderColor(dark ? '#1e3a8a' : '#1d4ed8'); tg?.setBackgroundColor(dark ? '#0d1320' : '#f2f5fa'); } catch (e) {}
 
 // ---- saqlash: Telegram CloudStorage (yoki brauzerda localStorage) ----
 const store = {
@@ -86,12 +102,14 @@ const store = {
   }),
 };
 
-const today = () => { const d = new Date(Date.now() + 5 * 3600e3); return d.toISOString().slice(0, 10); }; // Toshkent
+const today = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10); // Toshkent
 const fmt = n => Math.round(n).toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
-const COLORS = ['#7c5cff', '#19b5a5', '#f5a524'];
+const short = v => { const a = Math.abs(v), s = v < 0 ? '−' : ''; return a >= 1e6 ? s + (+(a / 1e6).toFixed(2)) + ' mln' : a >= 1e3 ? s + Math.round(a / 1e3) + ' ming' : s + a; };
+const COLORS = ['#7c5cff', '#14b8a6', '#f59e0b'];
 
 let cfg = null;       // {baseDate, total0, daily, salary, branches:[{id,name,ostatka}]}
 let pays = [];        // [{id, d, b, a}]
+let sel = null;       // tanlangan filial
 // ostatka'lar baseDate kuniga tegishli; undan keyingi olingan pullar ularni kamaytiradi
 const DEFAULT = {
   baseDate: '2026-12-14', total0: 0, daily: 100000, salary: 1750000,
@@ -115,49 +133,54 @@ async function persist(month) {
 // ---- hisob-kitob ----
 const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const dowOf = d => new Date(d + 'T00:00:00Z').getUTCDay();
-const fresh = () => pays.filter(p => p.d > cfg.baseDate);            // ostatka sanasidan keyingi olinganlar
+const fresh = () => pays.filter(p => p.d > cfg.baseDate);                       // ostatka sanasidan keyingi olinganlar
 const paid = id => fresh().filter(p => p.b === id).reduce((s, p) => s + p.a, 0);
 const daysPassed = () => Math.max(0, Math.round((Date.parse(today()) - Date.parse(cfg.baseDate)) / 864e5));
-function saturdays() {  // baseDate dan keyin (va bugungacha) o'tgan shanbalar; hafta yakshanba–shanba
-  let n = 0, d = addDays(cfg.baseDate, 1);
+const satCount = (a, b) => { // a dan keyin va b gacha bo'lgan shanbalar (hafta yakshanba–shanba)
+  let n = 0, d = addDays(a, 1);
   while (dowOf(d) !== 6) d = addDays(d, 1);
-  for (; d <= today(); d = addDays(d, 7)) n++;
+  for (; d <= b; d = addDays(d, 7)) n++;
   return n;
-}
+};
 const nextSaturday = () => { let d = addDays(today(), 1); while (dowOf(d) !== 6) d = addDays(d, 1); return d; };
+const totalAt = day => cfg.total0 + cfg.salary * satCount(cfg.baseDate, day) - pays.filter(p => p.d > cfg.baseDate && p.d <= day).reduce((s, p) => s + p.a, 0);
+
+function ring(pct, color) {
+  const r = 31, c = 2 * Math.PI * r;
+  return `<div class="ring"><svg width="76" height="76"><circle cx="38" cy="38" r="${r}" fill="none" stroke="var(--line)" stroke-width="8"/>
+    <circle cx="38" cy="38" r="${r}" fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c * pct / 100} ${c}"/></svg><b>${Math.round(pct)}%</b></div>`;
+}
 
 function render() {
   const n = cfg.branches.length;
   const left = cfg.branches.map(b => Math.max(0, b.ostatka - paid(b.id)));
   const branchesLeft = left.reduce((a, b) => a + b, 0);
-  const takenAll = fresh().reduce((s, p) => s + p.a, 0);
-  const weeks = saturdays(), salaryAdded = weeks * cfg.salary;
-  const total = cfg.total0 + salaryAdded - takenAll;
   const todayPaid = pays.filter(p => p.d === today()).reduce((s, p) => s + p.a, 0);
-  document.getElementById('total').textContent = fmt(total) + " so'm";
-  document.getElementById('totalSub').textContent =
-    `${cfg.baseDate} dagi ostatka: ${fmt(cfg.total0)}\n+ oylik: ${fmt(salaryAdded)} (${weeks} hafta × ${fmt(cfg.salary)})\n− filiallardan olingan: ${fmt(takenAll)}\n` +
-    `Keyingi oylik: ${nextSaturday()} (+${fmt(cfg.salary)}) · filiallardan olish kerak: ${fmt(branchesLeft)}\nBugun olindi: ${fmt(todayPaid)} / ${fmt(cfg.daily * n)}`;
+  document.getElementById('total').textContent = fmt(totalAt(today())) + " so'm";
+  document.getElementById('chips').innerHTML =
+    `<span class="chip">Bugun ${fmt(todayPaid)} / ${fmt(cfg.daily * n)}</span>` +
+    `<span class="chip">Oylik ${nextSaturday().slice(5)} · +${short(cfg.salary)}</span>` +
+    `<span class="chip">Filiallardan ${short(branchesLeft)}</span>`;
 
   document.getElementById('branches').innerHTML = cfg.branches.map((b, i) => {
-    const got = paid(b.id), l = left[i], pct = b.ostatka ? Math.min(100, got / b.ostatka * 100) : 0;
-    const exp = cfg.daily * daysPassed(), diff = got - exp; // reja bo'yicha bugungacha olinishi kerak edi
+    const got = paid(b.id), pct = b.ostatka ? Math.min(100, got / b.ostatka * 100) : 0;
+    const diff = got - cfg.daily * daysPassed();   // rejadan oldinda/orqada
     const td = pays.filter(p => p.d === today() && p.b === b.id).reduce((s, p) => s + p.a, 0);
-    return `<div class="card">
-      <div class="row"><b><span class="dot" style="background:${COLORS[i % 3]}"></span>${b.name}</b>
-        <span class="hint">bugun ${fmt(td)} / ${fmt(cfg.daily)}</span></div>
-      <div class="row"><div class="big">${fmt(l)}</div><span class="hint">qoldi (${cfg.baseDate} da ${fmt(b.ostatka)})</span></div>
-      <div class="bar"><i style="width:${pct}%;background:${COLORS[i % 3]}"></i></div>
-      <div class="hint">Olingan: ${fmt(got)} · ${diff >= 0 ? `<span class="ok">rejadan ${fmt(diff)} oldinda</span>` : `<span class="bad">rejadan ${fmt(-diff)} orqada</span>`}</div>
-    </div>`;
+    return `<div class="card br">${ring(pct, COLORS[i % 3])}
+      <div style="flex:1;min-width:0">
+        <div class="name">${b.name} <span class="hint" style="font-weight:400">· bugun ${short(td)} / ${short(cfg.daily)}</span></div>
+        <div class="amt">${fmt(left[i])}</div>
+        <div class="hint">olingan ${short(got)} · ${diff >= 0 ? `<span class="ok">reja ${short(diff)} oldinda</span>` : `<span class="bad">reja ${short(-diff)} orqada</span>`}</div>
+      </div></div>`;
   }).join('');
 
-  document.getElementById('fBranch').innerHTML = cfg.branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+  if (!sel || !cfg.branches.some(b => b.id === sel)) sel = cfg.branches[0].id;
+  document.getElementById('seg').innerHTML = cfg.branches.map(b => `<button data-b="${b.id}" class="${b.id === sel ? 'on' : ''}">${b.name}</button>`).join('');
 
-  const recent = [...pays].sort((a, b) => b.id - a.id).slice(0, 12);
+  const recent = [...pays].sort((a, b) => b.id - a.id).slice(0, 10);
   document.getElementById('list').innerHTML = recent.length ? recent.map(p => {
     const bn = cfg.branches.find(b => b.id === p.b)?.name || p.b;
-    return `<div class="item"><div><b>${fmt(p.a)}</b> · ${bn}<div class="hint">${p.d}${p.d <= cfg.baseDate ? ' · ostatkaga kirmaydi (sanadan oldin)' : ''}</div></div><button class="ghost" data-del="${p.id}">O'chirish</button></div>`;
+    return `<div class="item"><div><b>${fmt(p.a)}</b> · ${bn}<div class="hint">${p.d}${p.d <= cfg.baseDate ? ' · ostatkaga kirmaydi' : ''}</div></div><button class="ghost" data-del="${p.id}">O'chirish</button></div>`;
   }).join('') : '<div class="hint">Hali yozuv yo\'q</div>';
 
   document.getElementById('settings').innerHTML =
@@ -171,44 +194,50 @@ function render() {
   charts(left);
 }
 
+// ---- grafiklar ----
 let ch = {};
 function charts(left) {
-  const names = cfg.branches.map(b => b.name);
-  const got = cfg.branches.map(b => paid(b.id));
+  const txt = getComputedStyle(document.body).color, grid = getComputedStyle(document.body).getPropertyValue('--line');
   const mk = (id, conf) => { ch[id]?.destroy(); ch[id] = new Chart(document.getElementById(id), conf); };
-  const txt = getComputedStyle(document.body).color, grid = 'rgba(127,127,127,.2)';
-  const scales = { x: { stacked: true, ticks: { color: txt }, grid: { display: false } }, y: { stacked: true, ticks: { color: txt, callback: v => v >= 1e6 ? v / 1e6 + ' mln' : v / 1e3 + ' ming' }, grid: { color: grid } } };
-  const leg = { labels: { color: txt } };
+  Chart.defaults.font.family = '-apple-system, system-ui, sans-serif';
+  const axisY = { grace: '12%', border: { display: false }, ticks: { color: txt, callback: short, maxTicksLimit: 5 }, grid: { color: grid } };
+  const axisX = { border: { display: false }, ticks: { color: txt, maxTicksLimit: 6 }, grid: { display: false } };
 
-  // ustun tepasida son: 1 450 000 -> "1.45 mln", 400 000 -> "400 ming"
-  const short = v => v >= 1e6 ? (+(v / 1e6).toFixed(2)) + ' mln' : v >= 1e3 ? Math.round(v / 1e3) + ' ming' : String(v);
+  // 1) tepada: umumiy ostatka (qattiq chiziq) + rejadagi davomi (nuqtali)
+  const t = today(), start = addDays(t, -13) < cfg.baseDate ? cfg.baseDate : addDays(t, -13);
+  const past = []; for (let d = start === t ? addDays(t, -1) : start; d <= t; d = addDays(d, 1)) past.push(d);
+  const fut = []; for (let i = 1; i <= 14; i++) fut.push(addDays(t, i));
+  const now = totalAt(t), perDay = cfg.daily * cfg.branches.length;
+  const plan = day => now + cfg.salary * satCount(t, day) - perDay * Math.round((Date.parse(day) - Date.parse(t)) / 864e5);
+  const labels = [...past, ...fut];
+  mk('c0', { type: 'line', data: { labels, datasets: [
+    { data: [...past.map(totalAt), ...fut.map(() => null)], borderColor: '#fff', borderWidth: 3, pointRadius: labels.map((_, i) => i === past.length - 1 ? 5 : 0), pointBackgroundColor: '#fff', tension: .3 },
+    { data: [...past.map((_, i) => i === past.length - 1 ? now : null), ...fut.map(plan)], borderColor: 'rgba(255,255,255,.7)', borderWidth: 2, borderDash: [4, 5], pointRadius: 0, tension: .3 }] },
+    options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 10, bottom: 4 } }, scales: { x: { display: false }, y: { display: false, grace: '15%' } }, plugins: { legend: { display: false }, tooltip: { enabled: false } } } });
+
+  // 2) filiallar: olingan va qolgan, ustun tepasida son
   const valueLabels = { id: 'valueLabels', afterDatasetsDraw(c) {
-    const x = c.ctx; x.save(); x.font = '600 12px system-ui'; x.textAlign = 'center'; x.fillStyle = txt;
-    c.data.datasets.forEach((ds, i) => c.getDatasetMeta(i).data.forEach((bar, j) => x.fillText(short(ds.data[j]), bar.x, bar.y - 5)));
+    const x = c.ctx; x.save(); x.font = '700 12px -apple-system, system-ui, sans-serif'; x.textAlign = 'center'; x.fillStyle = txt;
+    c.data.datasets.forEach((ds, i) => c.getDatasetMeta(i).data.forEach((bar, j) => x.fillText(short(ds.data[j]), bar.x, bar.y - 6)));
     x.restore();
   } };
-  const grouped = { x: { ticks: { color: txt }, grid: { display: false } }, y: { grace: '12%', ticks: { color: txt, callback: v => v >= 1e6 ? v / 1e6 + ' mln' : v / 1e3 + ' ming' }, grid: { color: grid } } };
-  mk('c1', { type: 'bar', plugins: [valueLabels], data: { labels: names, datasets: [
-    { label: 'Olingan', data: got, backgroundColor: '#2bb673' },
-    { label: 'Qolgan', data: left, backgroundColor: '#e5484d' }] }, options: { scales: grouped, plugins: { legend: leg } } });
+  mk('c1', { type: 'bar', plugins: [valueLabels], data: { labels: cfg.branches.map(b => b.name), datasets: [
+    { label: 'Olingan', data: cfg.branches.map(b => paid(b.id)), backgroundColor: '#16a34a', borderRadius: 8 },
+    { label: 'Qolgan', data: left, backgroundColor: '#e5484d', borderRadius: 8 }] },
+    options: { scales: { x: axisX, y: axisY }, plugins: { legend: { labels: { color: txt, usePointStyle: true, boxWidth: 8 } } } } });
 
-  const days = [...Array(14)].map((_, i) => new Date(Date.parse(today()) - (13 - i) * 864e5).toISOString().slice(0, 10));
-  mk('c2', { data: { labels: days.map(d => d.slice(5)), datasets: [
-    ...cfg.branches.map((b, i) => ({ type: 'bar', label: b.name, backgroundColor: COLORS[i % 3], data: days.map(d => pays.filter(p => p.d === d && p.b === b.id).reduce((s, p) => s + p.a, 0)) })),
-    { type: 'line', label: 'Reja', borderColor: '#e5484d', borderDash: [6, 4], pointRadius: 0, data: days.map(() => cfg.daily * cfg.branches.length) }] },
-    options: { scales, plugins: { legend: leg } } });
-
-  // ostatka dinamikasi: har kun oxiridagi qoldiq (bugungacha, oxirgi 30 kun)
-  const d30 = [...Array(30)].map((_, i) => new Date(Date.parse(today()) - (29 - i) * 864e5).toISOString().slice(0, 10));
+  // 3) qarz kamayishi: har filial, oxirgi 30 kun
+  const d30 = [...Array(30)].map((_, i) => addDays(t, i - 29));
   mk('c3', { type: 'line', data: { labels: d30.map(d => d.slice(5)), datasets: cfg.branches.map((b, i) => ({
-    label: b.name, borderColor: COLORS[i % 3], backgroundColor: COLORS[i % 3], pointRadius: 0, tension: .25,
+    label: b.name, borderColor: COLORS[i % 3], backgroundColor: COLORS[i % 3], borderWidth: 3, pointRadius: 0, tension: .3,
     data: d30.map(d => Math.max(0, b.ostatka - pays.filter(p => p.b === b.id && p.d > cfg.baseDate && p.d <= d).reduce((s, p) => s + p.a, 0))) })) },
-    options: { scales: { x: { ticks: { color: txt, maxTicksLimit: 6 }, grid: { display: false } }, y: { ticks: { color: txt, callback: v => v >= 1e6 ? v / 1e6 + ' mln' : v / 1e3 + ' ming' }, grid: { color: grid } } }, plugins: { legend: leg } } });
+    options: { scales: { x: axisX, y: axisY }, plugins: { legend: { labels: { color: txt, usePointStyle: true, boxWidth: 8 } } } } });
 }
 
 // ---- hodisalar ----
 document.addEventListener('click', async e => {
-  const t = e.target;
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.b) { sel = t.dataset.b; document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b === t)); tg?.HapticFeedback?.selectionChanged(); }
   if (t.dataset.a) document.getElementById('fAmount').value = t.dataset.a;
   if (t.dataset.del) {
     const p = pays.find(x => x.id == t.dataset.del); pays = pays.filter(x => x.id != t.dataset.del);
@@ -225,11 +254,11 @@ document.addEventListener('click', async e => {
   if (t.id === 'save') {
     const a = +document.getElementById('fAmount').value, d = document.getElementById('fDate').value || today();
     if (!(a > 0)) { document.getElementById('msg').textContent = 'Summani yozing'; return; }
-    pays.push({ id: Date.now(), d, b: document.getElementById('fBranch').value, a });
+    pays.push({ id: Date.now(), d, b: sel, a });
     await persist(d.slice(0, 7));
     document.getElementById('fAmount').value = '';
-    document.getElementById('msg').textContent = '✅ Saqlandi'; tg?.HapticFeedback?.notificationOccurred('success');
     render();
+    document.getElementById('msg').textContent = '✅ Saqlandi'; tg?.HapticFeedback?.notificationOccurred('success');
   }
 });
 
