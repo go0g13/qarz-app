@@ -110,6 +110,7 @@ let pays = [];        // [{id, d, b, a}]
 const DEFAULT = {
   start: today(), daily: 100000,
   branches: [{ id: 'malika', name: 'Malika', ostatka: 0 }, { id: 'algoritm', name: 'Algoritm', ostatka: 0 }, { id: 'shahriston', name: 'Shahriston', ostatka: 0 }],
+  salary: 1750000, salaryDone: '',   // haftalik oylik (yakshanba–shanba), oxirgi hisoblangan shanba
   cash: 0, cashDate: '', carry: [],   // ishxonadagi pul; oldingi oylardan qolgan qarzlar [{id,m,a}]
 };
 
@@ -120,6 +121,20 @@ async function load() {
   const months = JSON.parse(await store.get('months') || '[]');
   pays = [];
   for (const m of months) pays.push(...JSON.parse(await store.get('p_' + m) || '[]'));
+  if (applySalary()) await persist();
+}
+
+// har shanba (hafta yakshanba–shanba) oylik ishxonadagi pulga qo'shiladi
+const dowOf = d => new Date(d + 'T00:00:00Z').getUTCDay();
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+function applySalary() {
+  if (!cfg.salaryDone) { // birinchi ishga tushish: o'tgan haftalarni hisoblamaymiz
+    let d = addDays(today(), -1); while (dowOf(d) !== 6) d = addDays(d, -1);
+    cfg.salaryDone = d; return true;
+  }
+  let changed = false;
+  for (let d = addDays(cfg.salaryDone, 7); d <= today(); d = addDays(d, 7)) { cfg.cash += cfg.salary; cfg.salaryDone = d; changed = true; }
+  return changed;
 }
 async function persist(month) {
   await store.set('cfg', JSON.stringify(cfg));
@@ -143,7 +158,8 @@ function render() {
     `Filiallar: ${fmt(totalLeft)} + oldingi oylardan: ${fmt(carry)}\nBugun olindi: ${fmt(todayPaid)} / ${fmt(cfg.daily * n)} so'm · filiallar tugashiga ≈ ${totalLeft ? Math.ceil(totalLeft / (cfg.daily * n)) : 0} kun`;
   document.getElementById('totalSub').style.whiteSpace = 'pre-line';
   document.getElementById('cash').textContent = fmt(cfg.cash) + " so'm";
-  document.getElementById('cashSub').textContent = cfg.cashDate ? 'Yangilandi: ' + cfg.cashDate : 'Hali yozilmagan';
+  document.getElementById('cashSub').textContent = (cfg.cashDate ? 'Yangilandi: ' + cfg.cashDate : 'Hali yozilmagan') +
+    ` · har shanba +${fmt(cfg.salary)} oylik (keyingisi ${addDays(cfg.salaryDone, 7)})`;
   document.getElementById('carryList').innerHTML = cfg.carry.length ? cfg.carry.map(c =>
     `<div class="item"><div><b>${fmt(c.a)}</b><div class="hint">${c.m}</div></div><button class="ghost" data-cdel="${c.id}">O'chirish</button></div>`).join('') : '<div class="hint">Hali yo\'q</div>';
 
@@ -170,6 +186,7 @@ function render() {
 
   document.getElementById('settings').innerHTML =
     cfg.branches.map((b, i) => `<label>${b.name}: hozirgi ostatka (so'm)</label><input type="number" inputmode="numeric" data-ost="${i}" value="${b.ostatka}">`).join('') +
+    `<label>Haftalik oylik (har shanba ishxonadagi pulga qo'shiladi)</label><input type="number" inputmode="numeric" id="sSalary" value="${cfg.salary}">` +
     `<label>Kuniga har filialdan (so'm)</label><input type="number" inputmode="numeric" id="sDaily" value="${cfg.daily}">` +
     `<label>Hisob boshlangan sana</label><input type="date" id="sStart" value="${cfg.start}">` +
     `<button id="sSave">Sozlamalarni saqlash</button>`;
@@ -236,6 +253,7 @@ document.addEventListener('click', async e => {
   if (t.id === 'sSave') {
     document.querySelectorAll('[data-ost]').forEach(i => cfg.branches[i.dataset.ost].ostatka = +i.value || 0);
     cfg.daily = +document.getElementById('sDaily').value || cfg.daily;
+    cfg.salary = +document.getElementById('sSalary').value || cfg.salary;
     cfg.start = document.getElementById('sStart').value || cfg.start;
     await persist(); render(); tg?.HapticFeedback?.notificationOccurred('success');
   }
