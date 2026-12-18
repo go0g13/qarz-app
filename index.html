@@ -25,6 +25,7 @@ h2{font-size:15px;margin:22px 0 8px;color:var(--hint);font-weight:600;text-trans
 .bar>i{display:block;height:100%;border-radius:6px}
 .ok{color:var(--ok)} .bad{color:var(--bad)}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;min-width:0;min-height:46px}
 select,input{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid rgba(127,127,127,.35);border-radius:10px;padding:11px;margin:4px 0 10px}
 label{font-size:13px;color:var(--hint)}
 button{font:inherit;border:0;border-radius:12px;padding:13px;width:100%;background:var(--btn);color:var(--btnfg);font-weight:600}
@@ -46,7 +47,22 @@ canvas{max-height:260px}
   <div class="hint" id="totalSub"></div>
 </div>
 
+<div class="card">
+  <div class="hint">Ishxonada qolgan pul</div>
+  <div class="big" id="cash">—</div>
+  <div class="hint" id="cashSub" style="margin-bottom:8px"></div>
+  <input id="cashIn" type="number" inputmode="numeric" placeholder="Hozir ishxonada qancha qoldi (so'm)">
+  <button id="cashSave">Yangilash</button>
+</div>
+
 <div id="branches"></div>
+
+<h2>Oldingi oylardan qolgan</h2>
+<div class="card">
+  <div class="two"><div><label>Oy</label><input id="cMonth" type="month"></div><div><label>Summa (so'm)</label><input id="cAmount" type="number" inputmode="numeric" placeholder="500000"></div></div>
+  <button id="cAdd">Qo'shish</button>
+  <div id="carryList" style="margin-top:8px"></div>
+</div>
 
 <h2>Yozib qo'yish</h2>
 <div class="card">
@@ -94,12 +110,13 @@ let pays = [];        // [{id, d, b, a}]
 const DEFAULT = {
   start: today(), daily: 100000,
   branches: [{ id: 'malika', name: 'Malika', ostatka: 0 }, { id: 'algoritm', name: 'Algoritm', ostatka: 0 }, { id: 'shahriston', name: 'Shahriston', ostatka: 0 }],
+  cash: 0, cashDate: '', carry: [],   // ishxonadagi pul; oldingi oylardan qolgan qarzlar [{id,m,a}]
 };
 
 // to'lovlar oylar bo'yicha alohida kalitlarda (CloudStorage: har qiymat <= 4096 bayt)
 const monthKey = d => 'p_' + d.slice(0, 7);
 async function load() {
-  cfg = JSON.parse(await store.get('cfg') || 'null') || DEFAULT;
+  cfg = { ...DEFAULT, ...JSON.parse(await store.get('cfg') || '{}') };
   const months = JSON.parse(await store.get('months') || '[]');
   pays = [];
   for (const m of months) pays.push(...JSON.parse(await store.get('p_' + m) || '[]'));
@@ -120,9 +137,15 @@ function render() {
   const left = cfg.branches.map(b => Math.max(0, b.ostatka - paid(b.id)));
   const totalLeft = left.reduce((a, b) => a + b, 0);
   const todayPaid = pays.filter(p => p.d === today()).reduce((s, p) => s + p.a, 0);
-  document.getElementById('total').textContent = fmt(totalLeft) + " so'm";
+  const carry = cfg.carry.reduce((s, c) => s + c.a, 0);
+  document.getElementById('total').textContent = fmt(totalLeft + carry) + " so'm";
   document.getElementById('totalSub').textContent =
-    `Bugun olindi: ${fmt(todayPaid)} / ${fmt(cfg.daily * n)} so'm · tugashiga ≈ ${totalLeft ? Math.ceil(totalLeft / (cfg.daily * n)) : 0} kun`;
+    `Filiallar: ${fmt(totalLeft)} + oldingi oylardan: ${fmt(carry)}\nBugun olindi: ${fmt(todayPaid)} / ${fmt(cfg.daily * n)} so'm · filiallar tugashiga ≈ ${totalLeft ? Math.ceil(totalLeft / (cfg.daily * n)) : 0} kun`;
+  document.getElementById('totalSub').style.whiteSpace = 'pre-line';
+  document.getElementById('cash').textContent = fmt(cfg.cash) + " so'm";
+  document.getElementById('cashSub').textContent = cfg.cashDate ? 'Yangilandi: ' + cfg.cashDate : 'Hali yozilmagan';
+  document.getElementById('carryList').innerHTML = cfg.carry.length ? cfg.carry.map(c =>
+    `<div class="item"><div><b>${fmt(c.a)}</b><div class="hint">${c.m}</div></div><button class="ghost" data-cdel="${c.id}">O'chirish</button></div>`).join('') : '<div class="hint">Hali yo\'q</div>';
 
   document.getElementById('branches').innerHTML = cfg.branches.map((b, i) => {
     const got = paid(b.id), l = left[i], pct = b.ostatka ? Math.min(100, got / b.ostatka * 100) : 0;
@@ -163,9 +186,17 @@ function charts(left) {
   const scales = { x: { stacked: true, ticks: { color: txt }, grid: { display: false } }, y: { stacked: true, ticks: { color: txt, callback: v => v >= 1e6 ? v / 1e6 + ' mln' : v / 1e3 + ' ming' }, grid: { color: grid } } };
   const leg = { labels: { color: txt } };
 
-  mk('c1', { type: 'bar', data: { labels: names, datasets: [
+  // ustun tepasida son: 1 450 000 -> "1.45 mln", 400 000 -> "400 ming"
+  const short = v => v >= 1e6 ? (+(v / 1e6).toFixed(2)) + ' mln' : v >= 1e3 ? Math.round(v / 1e3) + ' ming' : String(v);
+  const valueLabels = { id: 'valueLabels', afterDatasetsDraw(c) {
+    const x = c.ctx; x.save(); x.font = '600 12px system-ui'; x.textAlign = 'center'; x.fillStyle = txt;
+    c.data.datasets.forEach((ds, i) => c.getDatasetMeta(i).data.forEach((bar, j) => x.fillText(short(ds.data[j]), bar.x, bar.y - 5)));
+    x.restore();
+  } };
+  const grouped = { x: { ticks: { color: txt }, grid: { display: false } }, y: { grace: '12%', ticks: { color: txt, callback: v => v >= 1e6 ? v / 1e6 + ' mln' : v / 1e3 + ' ming' }, grid: { color: grid } } };
+  mk('c1', { type: 'bar', plugins: [valueLabels], data: { labels: names, datasets: [
     { label: 'Olingan', data: got, backgroundColor: '#2bb673' },
-    { label: 'Qolgan', data: left, backgroundColor: '#e5484d' }] }, options: { scales, plugins: { legend: leg } } });
+    { label: 'Qolgan', data: left, backgroundColor: '#e5484d' }] }, options: { scales: grouped, plugins: { legend: leg } } });
 
   const days = [...Array(14)].map((_, i) => new Date(Date.parse(today()) - (13 - i) * 864e5).toISOString().slice(0, 10));
   mk('c2', { data: { labels: days.map(d => d.slice(5)), datasets: [
@@ -189,6 +220,19 @@ document.addEventListener('click', async e => {
     const p = pays.find(x => x.id == t.dataset.del); pays = pays.filter(x => x.id != t.dataset.del);
     await persist(p.d.slice(0, 7)); render();
   }
+  if (t.id === 'cashSave') {
+    const v = document.getElementById('cashIn').value;
+    if (v === '') return;
+    cfg.cash = +v; cfg.cashDate = today(); document.getElementById('cashIn').value = '';
+    await persist(); render(); tg?.HapticFeedback?.notificationOccurred('success');
+  }
+  if (t.id === 'cAdd') {
+    const a = +document.getElementById('cAmount').value, m = document.getElementById('cMonth').value;
+    if (!(a > 0) || !m) return;
+    cfg.carry.push({ id: Date.now(), m, a }); document.getElementById('cAmount').value = '';
+    await persist(); render(); tg?.HapticFeedback?.notificationOccurred('success');
+  }
+  if (t.dataset.cdel) { cfg.carry = cfg.carry.filter(c => c.id != t.dataset.cdel); await persist(); render(); }
   if (t.id === 'sSave') {
     document.querySelectorAll('[data-ost]').forEach(i => cfg.branches[i.dataset.ost].ostatka = +i.value || 0);
     cfg.daily = +document.getElementById('sDaily').value || cfg.daily;
