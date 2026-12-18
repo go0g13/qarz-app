@@ -42,27 +42,12 @@ canvas{max-height:260px}
 <h1>💰 Qarz nazorati</h1>
 
 <div class="card">
-  <div class="hint">Jami olish kerak (ostatka)</div>
+  <div class="hint">Umumiy ostatka (ishxonada)</div>
   <div class="big" id="total">—</div>
-  <div class="hint" id="totalSub"></div>
-</div>
-
-<div class="card">
-  <div class="hint">Ishxonada qolgan pul</div>
-  <div class="big" id="cash">—</div>
-  <div class="hint" id="cashSub" style="margin-bottom:8px"></div>
-  <input id="cashIn" type="number" inputmode="numeric" placeholder="Hozir ishxonada qancha qoldi (so'm)">
-  <button id="cashSave">Yangilash</button>
+  <div class="hint" id="totalSub" style="white-space:pre-line"></div>
 </div>
 
 <div id="branches"></div>
-
-<h2>Oldingi oylardan qolgan</h2>
-<div class="card">
-  <div class="two"><div><label>Oy</label><input id="cMonth" type="month"></div><div><label>Summa (so'm)</label><input id="cAmount" type="number" inputmode="numeric" placeholder="500000"></div></div>
-  <button id="cAdd">Qo'shish</button>
-  <div id="carryList" style="margin-top:8px"></div>
-</div>
 
 <h2>Yozib qo'yish</h2>
 <div class="card">
@@ -105,36 +90,20 @@ const today = () => { const d = new Date(Date.now() + 5 * 3600e3); return d.toIS
 const fmt = n => Math.round(n).toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
 const COLORS = ['#7c5cff', '#19b5a5', '#f5a524'];
 
-let cfg = null;       // {start, daily, branches:[{id,name,ostatka}]}
+let cfg = null;       // {baseDate, total0, daily, salary, branches:[{id,name,ostatka}]}
 let pays = [];        // [{id, d, b, a}]
+// ostatka'lar baseDate kuniga tegishli; undan keyingi olingan pullar ularni kamaytiradi
 const DEFAULT = {
-  start: today(), daily: 100000,
+  baseDate: '2026-12-14', total0: 0, daily: 100000, salary: 1750000,
   branches: [{ id: 'malika', name: 'Malika', ostatka: 0 }, { id: 'algoritm', name: 'Algoritm', ostatka: 0 }, { id: 'shahriston', name: 'Shahriston', ostatka: 0 }],
-  salary: 1750000, salaryDone: '',   // haftalik oylik (yakshanba–shanba), oxirgi hisoblangan shanba
-  cash: 0, cashDate: '', carry: [],   // ishxonadagi pul; oldingi oylardan qolgan qarzlar [{id,m,a}]
 };
 
 // to'lovlar oylar bo'yicha alohida kalitlarda (CloudStorage: har qiymat <= 4096 bayt)
-const monthKey = d => 'p_' + d.slice(0, 7);
 async function load() {
   cfg = { ...DEFAULT, ...JSON.parse(await store.get('cfg') || '{}') };
   const months = JSON.parse(await store.get('months') || '[]');
   pays = [];
   for (const m of months) pays.push(...JSON.parse(await store.get('p_' + m) || '[]'));
-  if (applySalary()) await persist();
-}
-
-// har shanba (hafta yakshanba–shanba) oylik ishxonadagi pulga qo'shiladi
-const dowOf = d => new Date(d + 'T00:00:00Z').getUTCDay();
-const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-function applySalary() {
-  if (!cfg.salaryDone) { // birinchi ishga tushish: o'tgan haftalarni hisoblamaymiz
-    let d = addDays(today(), -1); while (dowOf(d) !== 6) d = addDays(d, -1);
-    cfg.salaryDone = d; return true;
-  }
-  let changed = false;
-  for (let d = addDays(cfg.salaryDone, 7); d <= today(); d = addDays(d, 7)) { cfg.cash += cfg.salary; cfg.salaryDone = d; changed = true; }
-  return changed;
 }
 async function persist(month) {
   await store.set('cfg', JSON.stringify(cfg));
@@ -144,24 +113,31 @@ async function persist(month) {
 }
 
 // ---- hisob-kitob ----
-const paid = id => pays.filter(p => p.b === id).reduce((s, p) => s + p.a, 0);
-const daysPassed = () => Math.max(1, Math.round((new Date(today()) - new Date(cfg.start)) / 864e5) + 1);
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const dowOf = d => new Date(d + 'T00:00:00Z').getUTCDay();
+const fresh = () => pays.filter(p => p.d > cfg.baseDate);            // ostatka sanasidan keyingi olinganlar
+const paid = id => fresh().filter(p => p.b === id).reduce((s, p) => s + p.a, 0);
+const daysPassed = () => Math.max(0, Math.round((Date.parse(today()) - Date.parse(cfg.baseDate)) / 864e5));
+function saturdays() {  // baseDate dan keyin (va bugungacha) o'tgan shanbalar; hafta yakshanba–shanba
+  let n = 0, d = addDays(cfg.baseDate, 1);
+  while (dowOf(d) !== 6) d = addDays(d, 1);
+  for (; d <= today(); d = addDays(d, 7)) n++;
+  return n;
+}
+const nextSaturday = () => { let d = addDays(today(), 1); while (dowOf(d) !== 6) d = addDays(d, 1); return d; };
 
 function render() {
   const n = cfg.branches.length;
   const left = cfg.branches.map(b => Math.max(0, b.ostatka - paid(b.id)));
-  const totalLeft = left.reduce((a, b) => a + b, 0);
+  const branchesLeft = left.reduce((a, b) => a + b, 0);
+  const takenAll = fresh().reduce((s, p) => s + p.a, 0);
+  const weeks = saturdays(), salaryAdded = weeks * cfg.salary;
+  const total = cfg.total0 + salaryAdded - takenAll;
   const todayPaid = pays.filter(p => p.d === today()).reduce((s, p) => s + p.a, 0);
-  const carry = cfg.carry.reduce((s, c) => s + c.a, 0);
-  document.getElementById('total').textContent = fmt(totalLeft + carry) + " so'm";
+  document.getElementById('total').textContent = fmt(total) + " so'm";
   document.getElementById('totalSub').textContent =
-    `Filiallar: ${fmt(totalLeft)} + oldingi oylardan: ${fmt(carry)}\nBugun olindi: ${fmt(todayPaid)} / ${fmt(cfg.daily * n)} so'm · filiallar tugashiga ≈ ${totalLeft ? Math.ceil(totalLeft / (cfg.daily * n)) : 0} kun`;
-  document.getElementById('totalSub').style.whiteSpace = 'pre-line';
-  document.getElementById('cash').textContent = fmt(cfg.cash) + " so'm";
-  document.getElementById('cashSub').textContent = (cfg.cashDate ? 'Yangilandi: ' + cfg.cashDate : 'Hali yozilmagan') +
-    ` · har shanba +${fmt(cfg.salary)} oylik (keyingisi ${addDays(cfg.salaryDone, 7)})`;
-  document.getElementById('carryList').innerHTML = cfg.carry.length ? cfg.carry.map(c =>
-    `<div class="item"><div><b>${fmt(c.a)}</b><div class="hint">${c.m}</div></div><button class="ghost" data-cdel="${c.id}">O'chirish</button></div>`).join('') : '<div class="hint">Hali yo\'q</div>';
+    `${cfg.baseDate} dagi ostatka: ${fmt(cfg.total0)}\n+ oylik: ${fmt(salaryAdded)} (${weeks} hafta × ${fmt(cfg.salary)})\n− filiallardan olingan: ${fmt(takenAll)}\n` +
+    `Keyingi oylik: ${nextSaturday()} (+${fmt(cfg.salary)}) · filiallardan olish kerak: ${fmt(branchesLeft)}\nBugun olindi: ${fmt(todayPaid)} / ${fmt(cfg.daily * n)}`;
 
   document.getElementById('branches').innerHTML = cfg.branches.map((b, i) => {
     const got = paid(b.id), l = left[i], pct = b.ostatka ? Math.min(100, got / b.ostatka * 100) : 0;
@@ -170,7 +146,7 @@ function render() {
     return `<div class="card">
       <div class="row"><b><span class="dot" style="background:${COLORS[i % 3]}"></span>${b.name}</b>
         <span class="hint">bugun ${fmt(td)} / ${fmt(cfg.daily)}</span></div>
-      <div class="row"><div class="big">${fmt(l)}</div><span class="hint">qoldi (jami ${fmt(b.ostatka)})</span></div>
+      <div class="row"><div class="big">${fmt(l)}</div><span class="hint">qoldi (${cfg.baseDate} da ${fmt(b.ostatka)})</span></div>
       <div class="bar"><i style="width:${pct}%;background:${COLORS[i % 3]}"></i></div>
       <div class="hint">Olingan: ${fmt(got)} · ${diff >= 0 ? `<span class="ok">rejadan ${fmt(diff)} oldinda</span>` : `<span class="bad">rejadan ${fmt(-diff)} orqada</span>`}</div>
     </div>`;
@@ -181,14 +157,15 @@ function render() {
   const recent = [...pays].sort((a, b) => b.id - a.id).slice(0, 12);
   document.getElementById('list').innerHTML = recent.length ? recent.map(p => {
     const bn = cfg.branches.find(b => b.id === p.b)?.name || p.b;
-    return `<div class="item"><div><b>${fmt(p.a)}</b> · ${bn}<div class="hint">${p.d}</div></div><button class="ghost" data-del="${p.id}">O'chirish</button></div>`;
+    return `<div class="item"><div><b>${fmt(p.a)}</b> · ${bn}<div class="hint">${p.d}${p.d <= cfg.baseDate ? ' · ostatkaga kirmaydi (sanadan oldin)' : ''}</div></div><button class="ghost" data-del="${p.id}">O'chirish</button></div>`;
   }).join('') : '<div class="hint">Hali yozuv yo\'q</div>';
 
   document.getElementById('settings').innerHTML =
-    cfg.branches.map((b, i) => `<label>${b.name}: hozirgi ostatka (so'm)</label><input type="number" inputmode="numeric" data-ost="${i}" value="${b.ostatka}">`).join('') +
-    `<label>Haftalik oylik (har shanba ishxonadagi pulga qo'shiladi)</label><input type="number" inputmode="numeric" id="sSalary" value="${cfg.salary}">` +
+    `<label>Ostatka qaysi kunga tegishli</label><input type="date" id="sBase" value="${cfg.baseDate}">` +
+    `<label>Umumiy ostatka shu kunda (so'm)</label><input type="number" inputmode="numeric" id="sTotal" value="${cfg.total0}">` +
+    cfg.branches.map((b, i) => `<label>${b.name}: shu kundagi ostatka (so'm)</label><input type="number" inputmode="numeric" data-ost="${i}" value="${b.ostatka}">`).join('') +
+    `<label>Haftalik oylik (har shanba umumiy ostatkaga qo'shiladi)</label><input type="number" inputmode="numeric" id="sSalary" value="${cfg.salary}">` +
     `<label>Kuniga har filialdan (so'm)</label><input type="number" inputmode="numeric" id="sDaily" value="${cfg.daily}">` +
-    `<label>Hisob boshlangan sana</label><input type="date" id="sStart" value="${cfg.start}">` +
     `<button id="sSave">Sozlamalarni saqlash</button>`;
 
   charts(left);
@@ -225,7 +202,7 @@ function charts(left) {
   const d30 = [...Array(30)].map((_, i) => new Date(Date.parse(today()) - (29 - i) * 864e5).toISOString().slice(0, 10));
   mk('c3', { type: 'line', data: { labels: d30.map(d => d.slice(5)), datasets: cfg.branches.map((b, i) => ({
     label: b.name, borderColor: COLORS[i % 3], backgroundColor: COLORS[i % 3], pointRadius: 0, tension: .25,
-    data: d30.map(d => Math.max(0, b.ostatka - pays.filter(p => p.b === b.id && p.d <= d).reduce((s, p) => s + p.a, 0))) })) },
+    data: d30.map(d => Math.max(0, b.ostatka - pays.filter(p => p.b === b.id && p.d > cfg.baseDate && p.d <= d).reduce((s, p) => s + p.a, 0))) })) },
     options: { scales: { x: { ticks: { color: txt, maxTicksLimit: 6 }, grid: { display: false } }, y: { ticks: { color: txt, callback: v => v >= 1e6 ? v / 1e6 + ' mln' : v / 1e3 + ' ming' }, grid: { color: grid } } }, plugins: { legend: leg } } });
 }
 
@@ -237,24 +214,12 @@ document.addEventListener('click', async e => {
     const p = pays.find(x => x.id == t.dataset.del); pays = pays.filter(x => x.id != t.dataset.del);
     await persist(p.d.slice(0, 7)); render();
   }
-  if (t.id === 'cashSave') {
-    const v = document.getElementById('cashIn').value;
-    if (v === '') return;
-    cfg.cash = +v; cfg.cashDate = today(); document.getElementById('cashIn').value = '';
-    await persist(); render(); tg?.HapticFeedback?.notificationOccurred('success');
-  }
-  if (t.id === 'cAdd') {
-    const a = +document.getElementById('cAmount').value, m = document.getElementById('cMonth').value;
-    if (!(a > 0) || !m) return;
-    cfg.carry.push({ id: Date.now(), m, a }); document.getElementById('cAmount').value = '';
-    await persist(); render(); tg?.HapticFeedback?.notificationOccurred('success');
-  }
-  if (t.dataset.cdel) { cfg.carry = cfg.carry.filter(c => c.id != t.dataset.cdel); await persist(); render(); }
   if (t.id === 'sSave') {
     document.querySelectorAll('[data-ost]').forEach(i => cfg.branches[i.dataset.ost].ostatka = +i.value || 0);
+    cfg.total0 = +document.getElementById('sTotal').value || 0;
+    cfg.baseDate = document.getElementById('sBase').value || cfg.baseDate;
     cfg.daily = +document.getElementById('sDaily').value || cfg.daily;
     cfg.salary = +document.getElementById('sSalary').value || cfg.salary;
-    cfg.start = document.getElementById('sStart').value || cfg.start;
     await persist(); render(); tg?.HapticFeedback?.notificationOccurred('success');
   }
   if (t.id === 'save') {
