@@ -71,6 +71,7 @@ canvas{max-width:100%}
   <div class="numrow"><div class="num" id="total">—</div><button class="pen" data-edit="total" aria-label="O'zgartirish"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button></div>
   <div class="chips" id="chips"></div>
   <div class="plot"><canvas id="c0"></canvas></div>
+  <div class="lbl" style="margin:2px 0 0">Umumiy ostatka · oxirgi kunlar</div>
 </div>
 
 <div id="branches"></div>
@@ -209,16 +210,12 @@ function charts(left) {
   const axisY = { grace: '12%', border: { display: false }, ticks: { color: txt, callback: short, maxTicksLimit: 5 }, grid: { color: grid } };
   const axisX = { border: { display: false }, ticks: { color: txt, maxTicksLimit: 6 }, grid: { display: false } };
 
-  // 1) tepada: umumiy ostatka (qattiq chiziq) + rejadagi davomi (nuqtali)
+  // 1) tepada: umumiy ostatkaning oxirgi 14 kundagi o'zgarishi
   const t = today(), start = addDays(t, -13) < cfg.baseDate ? cfg.baseDate : addDays(t, -13);
   const past = []; for (let d = start === t ? addDays(t, -1) : start; d <= t; d = addDays(d, 1)) past.push(d);
-  const fut = []; for (let i = 1; i <= 14; i++) fut.push(addDays(t, i));
-  const now = totalAt(t), perDay = cfg.daily * cfg.branches.length;
-  const plan = day => now + cfg.salary * satCount(t, day) - perDay * Math.round((Date.parse(day) - Date.parse(t)) / 864e5);
-  const labels = [...past, ...fut];
+  const labels = past;
   mk('c0', { type: 'line', data: { labels, datasets: [
-    { data: [...past.map(totalAt), ...fut.map(() => null)], borderColor: '#fff', borderWidth: 3, pointRadius: labels.map((_, i) => i === past.length - 1 ? 5 : 0), pointBackgroundColor: '#fff', tension: .3 },
-    { data: [...past.map((_, i) => i === past.length - 1 ? now : null), ...fut.map(plan)], borderColor: 'rgba(255,255,255,.7)', borderWidth: 2, borderDash: [4, 5], pointRadius: 0, tension: .3 }] },
+    { data: past.map(totalAt), borderColor: '#fff', borderWidth: 3, pointRadius: labels.map((_, i) => i === past.length - 1 ? 5 : 0), pointBackgroundColor: '#fff', tension: .3 }] },
     options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 10, bottom: 4 } }, scales: { x: { display: false }, y: { display: false, grace: '15%' } }, plugins: { legend: { display: false }, tooltip: { enabled: false } } } });
 
   // 2) filiallar: olingan va qolgan, ustun tepasida son
