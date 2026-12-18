@@ -24,7 +24,7 @@ h2{font-size:13px;margin:26px 4px 10px;color:var(--hint);font-weight:600;letter-
 .hero .num{white-space:nowrap;font-size:38px;font-weight:800;letter-spacing:-.02em;margin:2px 0 10px}
 .hero .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .hero .chip{background:rgba(255,255,255,.16);border-radius:999px;padding:6px 12px;font-size:13px}
-.hero .plot{position:relative;height:190px;margin:14px 0 0;background:var(--card);border-radius:22px;padding:12px 10px 6px}
+.hero .plot{position:relative;height:170px;margin:14px 0 0}
 
 /* filial kartochkasi */
 .br{display:flex;gap:16px;align-items:center}
@@ -214,14 +214,14 @@ function charts(left) {
   const t = today(), start = addDays(t, -13) < cfg.baseDate ? cfg.baseDate : addDays(t, -13);
   const past = []; for (let d = start === t ? addDays(t, -1) : start; d <= t; d = addDays(d, 1)) past.push(d);
   // chap tomonda 1 mln qadamli sonlar (5, 6, 7 mln), joriy summa o'rtada; orqada kunlik katakchalar
-  const hint = getComputedStyle(document.body).getPropertyValue('--hint').trim() || '#8a8f98', gl = 'rgba(128,128,128,.14)';
+  const hint = 'rgba(255,255,255,.9)', gl = 'rgba(255,255,255,.2)';
   const vals = past.map(totalAt), M = 1e6, c = Math.round(totalAt(t) / M) * M;
   const lo = Math.min(Math.floor(Math.min(...vals) / M) * M, c - M), hi = Math.max(Math.ceil(Math.max(...vals) / M) * M, c + M);
   const step = (hi - lo) / M > 4 ? 2 * M : M;
   mk('c0', { type: 'line', data: { labels: past.map(d => d.slice(5)), datasets: [
-    { data: vals, borderColor: '#10b981', borderWidth: 2.5, tension: .3, fill: true,
-      backgroundColor: ctx => { const a = ctx.chart.chartArea; if (!a) return 'rgba(16,185,129,.15)'; const g = ctx.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom); g.addColorStop(0, 'rgba(16,185,129,.35)'); g.addColorStop(1, 'rgba(16,185,129,0)'); return g; },
-      pointRadius: past.map((_, i) => i === past.length - 1 ? 5 : 0), pointBackgroundColor: '#10b981', pointBorderColor: '#fff', pointBorderWidth: 2 }] },
+    { data: vals, borderColor: '#fff', borderWidth: 3, tension: .3, fill: true,
+      backgroundColor: ctx => { const a = ctx.chart.chartArea; if (!a) return 'rgba(255,255,255,.15)'; const g = ctx.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom); g.addColorStop(0, 'rgba(255,255,255,.28)'); g.addColorStop(1, 'rgba(255,255,255,0)'); return g; },
+      pointRadius: past.map((_, i) => i === past.length - 1 ? 5 : 0), pointBackgroundColor: '#fff', pointBorderColor: 'rgba(255,255,255,.4)', pointBorderWidth: 4 }] },
     options: { responsive: true, maintainAspectRatio: false, layout: { padding: { right: 8, top: 6 } },
       scales: { x: { border: { display: false }, ticks: { color: hint, maxTicksLimit: 5, font: { size: 10 } }, grid: { color: gl, drawTicks: false } },
         y: { min: lo, max: hi, afterBuildTicks: sc => { const t = []; for (let v = lo; v <= hi; v += step) t.push({ value: v }); sc.ticks = t; }, border: { display: false }, ticks: { color: hint, callback: short, font: { size: 10 } }, grid: { color: gl, drawTicks: false } } },
