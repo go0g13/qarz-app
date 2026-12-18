@@ -147,7 +147,10 @@ const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toI
 const dowOf = d => new Date(d + 'T00:00:00Z').getUTCDay();
 const fresh = () => pays.filter(p => p.d > cfg.baseDate);                       // ostatka sanasidan keyingi olinganlar
 const paid = id => fresh().filter(p => p.b === id).reduce((s, p) => s + p.a, 0);
-const daysPassed = () => Math.max(0, Math.round((Date.parse(today()) - Date.parse(cfg.baseDate)) / 864e5));
+const daysTo = day => Math.max(0, Math.round((Date.parse(day) - Date.parse(cfg.baseDate)) / 864e5));
+const daysPassed = () => daysTo(today());
+// filial qarzi = ostatka + har o'tgan kun uchun kunlik reja − olingan pul (olinmagan kun qarzga qo'shiladi)
+const debtAt = (b, day) => b.ostatka + cfg.daily * daysTo(day) - pays.filter(p => p.b === b.id && p.d > cfg.baseDate && p.d <= day).reduce((s, p) => s + p.a, 0);
 const satCount = (a, b) => { // a dan keyin va b dan OLDIN bo'lgan shanbalar: oylik shanba 23:59 da qo'shiladi, ya'ni yakshanbadan ko'rinadi
   let n = 0, d = addDays(a, 1);
   while (dowOf(d) !== 6) d = addDays(d, 1);
@@ -165,7 +168,7 @@ function ring(pct, color) {
 
 function render() {
   const n = cfg.branches.length;
-  const left = cfg.branches.map(b => Math.max(0, b.ostatka - paid(b.id)));
+  const left = cfg.branches.map(b => debtAt(b, today()));
   const branchesLeft = left.reduce((a, b) => a + b, 0);
   const todayPaid = pays.filter(p => p.d === today() && p.b !== SALARY).reduce((s, p) => s + p.a, 0);
   document.getElementById('total').innerHTML = fmt(totalAt(today())) + " <small>so'm</small>";
@@ -175,15 +178,13 @@ function render() {
     `<span class="chip">Filiallardan ${short(branchesLeft)}</span>`;
 
   document.getElementById('branches').innerHTML = cfg.branches.map((b, i) => {
-    const got = paid(b.id), pct = b.ostatka ? Math.min(100, got / b.ostatka * 100) : 0;
-    const diff = got - cfg.daily * daysPassed();   // rejadan oldinda/orqada
     const td = pays.filter(p => p.d === today() && p.b === b.id).reduce((s, p) => s + p.a, 0);
+    const start = left[i] + td, pct = start > 0 ? Math.min(100, td / start * 100) : 100;   // bugun kun boshidagi qarzning qancha qismi yechildi
     return `<div class="card br">${ring(pct, COLORS[i % 3])}
       <div style="flex:1;min-width:0">
         <div class="brtop"><div class="name">${b.name}</div><button class="pen" data-edit="b:${b.id}" aria-label="O'zgartirish"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button></div>
         <div class="amt">${fmt(left[i])}</div>
-        <div class="hint">olingan ${short(got)} · bugun ${short(td)} / ${short(cfg.daily)}</div>
-        <div class="hint">${diff >= 0 ? `<span class="ok">reja ${short(diff)} oldinda</span>` : `<span class="bad">reja ${short(-diff)} orqada</span>`}</div>
+        <div class="hint">bugun ${short(td)} / ${short(cfg.daily)}</div>
       </div></div>`;
   }).join('');
 
@@ -235,7 +236,7 @@ function charts(left) {
   const d30 = [...Array(30)].map((_, i) => addDays(t, i - 29));
   mk('c3', { type: 'line', data: { labels: d30.map(d => d.slice(5)), datasets: cfg.branches.map((b, i) => ({
     label: b.name, borderColor: COLORS[i % 3], backgroundColor: COLORS[i % 3], borderWidth: 3, pointRadius: 0, tension: .3,
-    data: d30.map(d => Math.max(0, b.ostatka - pays.filter(p => p.b === b.id && p.d > cfg.baseDate && p.d <= d).reduce((s, p) => s + p.a, 0))) })) },
+    data: d30.map(d => debtAt(b, d)) })) },
     options: { scales: { x: axisX, y: axisY }, plugins: { legend: { labels: { color: txt, usePointStyle: true, boxWidth: 8 } } } } });
 }
 
@@ -267,9 +268,9 @@ function edit(what) {
       { id: 'base', label: 'Hisob boshlangan sana', type: 'date', value: cfg.baseDate }],
       v => { cfg.salary = +v.week; cfg.daily = +v.daily; cfg.baseDate = v.base; });
   } else if (what.startsWith('b:')) {
-    const b = cfg.branches.find(x => x.id === what.slice(2)), left = Math.max(0, b.ostatka - paid(b.id));
+    const b = cfg.branches.find(x => x.id === what.slice(2)), left = debtAt(b, today());
     sheet(b.name + ': qolgan qarz', [{ id: 'v', label: "Hozirgi summa (so'm)", type: 'number', value: Math.round(left) }],
-      v => { b.ostatka = +v.v + paid(b.id); });
+      v => { b.ostatka = +v.v - cfg.daily * daysPassed() + paid(b.id); });
   } else if (what.startsWith('p:')) {
     const p = pays.find(x => x.id == what.slice(2));
     sheet('Yozuvni o\'zgartirish', [{ id: 'a', label: "Olingan summa (so'm)", type: 'number', value: p.a }, { id: 'd', label: 'Sana', type: 'date', value: p.d }],
