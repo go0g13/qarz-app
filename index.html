@@ -218,12 +218,15 @@ function charts(left) {
   const vals = past.map(totalAt), M = 1e6, c = Math.round(totalAt(t) / M) * M;
   const lo = Math.min(Math.floor(Math.min(...vals) / M) * M, c - M), hi = Math.max(Math.ceil(Math.max(...vals) / M) * M, c + M);
   const step = (hi - lo) / M > 4 ? 2 * M : M;
-  mk('c0', { type: 'line', data: { labels: past.map(d => d.slice(5)), datasets: [
+  const MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
+  const dm = d => `${+d.slice(8)}-${MON[+d.slice(5, 7) - 1]}`;          // 15-dek
+  const every = Math.ceil(past.length / 5);                              // har kunga chiziq, yozuv har every-kunda (bugun doim yoziladi)
+  mk('c0', { type: 'line', data: { labels: past.map(dm), datasets: [
     { data: vals, borderColor: '#fff', borderWidth: 3, tension: .3, fill: true,
       backgroundColor: ctx => { const a = ctx.chart.chartArea; if (!a) return 'rgba(255,255,255,.15)'; const g = ctx.chart.ctx.createLinearGradient(0, a.top, 0, a.bottom); g.addColorStop(0, 'rgba(255,255,255,.28)'); g.addColorStop(1, 'rgba(255,255,255,0)'); return g; },
       pointRadius: past.map((_, i) => i === past.length - 1 ? 5 : 0), pointBackgroundColor: '#fff', pointBorderColor: 'rgba(255,255,255,.4)', pointBorderWidth: 4 }] },
     options: { responsive: true, maintainAspectRatio: false, layout: { padding: { right: 8, top: 6 } },
-      scales: { x: { border: { display: false }, ticks: { color: hint, maxTicksLimit: 5, font: { size: 10 } }, grid: { color: gl, drawTicks: false } },
+      scales: { x: { border: { display: false }, ticks: { color: hint, autoSkip: false, maxRotation: 0, callback: (v, i) => (past.length - 1 - i) % every === 0 ? dm(past[i]) : '', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,.15)', drawTicks: false } },
         y: { min: lo, max: hi, afterBuildTicks: sc => { const t = [], f = step / 10; for (let v = lo; v <= hi; v += f) t.push({ value: v }); sc.ticks = t; }, border: { display: false }, ticks: { color: hint, autoSkip: false, callback: v => v % step === 0 ? short(v) : '', font: { size: 10 } }, grid: { color: ctx => ctx.tick && ctx.tick.value % step === 0 ? gl : gm, drawTicks: false } } },
       plugins: { legend: { display: false }, tooltip: { enabled: false } } } });
 
