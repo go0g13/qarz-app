@@ -211,12 +211,12 @@ function charts(left) {
   const axisX = { border: { display: false }, ticks: { color: txt, maxTicksLimit: 6 }, grid: { display: false } };
 
   // 1) tepada: umumiy ostatkaning oxirgi 14 kundagi o'zgarishi
-  const t = today(), start = addDays(t, -13) < cfg.baseDate ? cfg.baseDate : addDays(t, -13);
-  const past = []; for (let d = start === t ? addDays(t, -1) : start; d <= t; d = addDays(d, 1)) past.push(d);
+  const t = today();
+  const past = []; for (let i = 13; i >= 0; i--) past.push(addDays(t, -i));      // doim oxirgi 14 kun: katakchalar zich
   // chap tomonda 1 mln qadamli sonlar (5, 6, 7 mln), joriy summa o'rtada; orqada kunlik katakchalar
   const hint = 'rgba(255,255,255,.9)', gl = 'rgba(255,255,255,.2)', gm = 'rgba(255,255,255,.07)';   // gm: har 100 ming uchun juda xira chiziq
-  const vals = past.map(totalAt), M = 1e6, c = Math.round(totalAt(t) / M) * M;
-  const lo = Math.min(Math.floor(Math.min(...vals) / M) * M, c - M), hi = Math.max(Math.ceil(Math.max(...vals) / M) * M, c + M);
+  const vals = past.map(d => d < cfg.baseDate ? null : totalAt(d)), real = vals.filter(v => v !== null), M = 1e6, c = Math.round(totalAt(t) / M) * M;   // hisob boshlanmagan kunlar bo'sh
+  const lo = Math.min(Math.floor(Math.min(...real) / M) * M, c - M), hi = Math.max(Math.ceil(Math.max(...real) / M) * M, c + M);
   const step = (hi - lo) / M > 4 ? 2 * M : M;
   const MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
   const dm = d => `${+d.slice(8)}-${MON[+d.slice(5, 7) - 1]}`;          // 15-dek
