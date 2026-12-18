@@ -24,7 +24,7 @@ h2{font-size:13px;margin:26px 4px 10px;color:var(--hint);font-weight:600;letter-
 .hero .num{white-space:nowrap;font-size:38px;font-weight:800;letter-spacing:-.02em;margin:2px 0 10px}
 .hero .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .hero .chip{background:rgba(255,255,255,.16);border-radius:999px;padding:6px 12px;font-size:13px}
-.hero .plot{position:relative;height:110px;margin:10px -20px 0}
+.hero .plot{position:relative;height:180px;margin:10px 0 0}
 
 /* filial kartochkasi */
 .br{display:flex;gap:16px;align-items:center}
@@ -213,10 +213,13 @@ function charts(left) {
   // 1) tepada: umumiy ostatkaning oxirgi 14 kundagi o'zgarishi
   const t = today(), start = addDays(t, -13) < cfg.baseDate ? cfg.baseDate : addDays(t, -13);
   const past = []; for (let d = start === t ? addDays(t, -1) : start; d <= t; d = addDays(d, 1)) past.push(d);
-  const labels = past;
-  mk('c0', { type: 'line', data: { labels, datasets: [
-    { data: past.map(totalAt), borderColor: '#fff', borderWidth: 3, pointRadius: labels.map((_, i) => i === past.length - 1 ? 5 : 0), pointBackgroundColor: '#fff', tension: .3 }] },
-    options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 10, bottom: 4 } }, scales: { x: { display: false }, y: { display: false, grace: '15%' } }, plugins: { legend: { display: false }, tooltip: { enabled: false } } } });
+  const wt = 'rgba(255,255,255,.85)', wg = 'rgba(255,255,255,.18)';
+  mk('c0', { type: 'line', data: { labels: past.map(d => d.slice(5)), datasets: [
+    { data: past.map(totalAt), borderColor: '#fff', backgroundColor: '#fff', borderWidth: 3, pointRadius: past.map((_, i) => i === past.length - 1 ? 5 : 3), tension: .3 }] },
+    options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 6 } },
+      scales: { x: { border: { display: false }, ticks: { color: wt, maxTicksLimit: 5 }, grid: { display: false } },
+        y: { grace: '25%', border: { display: false }, ticks: { color: wt, callback: short, maxTicksLimit: 4 }, grid: { color: wg } } },
+      plugins: { legend: { display: false }, tooltip: { enabled: false } } } });
 
   // 2) filiallar: olingan va qolgan, ustun tepasida son
   const valueLabels = { id: 'valueLabels', afterDatasetsDraw(c) {
