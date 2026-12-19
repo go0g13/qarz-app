@@ -55,6 +55,9 @@ canvas{max-width:100%}
 .numrow .num{margin:0}
 .dots{position:absolute;top:14px;right:14px;width:38px;height:38px;padding:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;display:flex;align-items:center;justify-content:center}
 .hero{position:relative}
+.burger{left:14px;right:auto}
+.mi{display:flex;gap:12px;align-items:center;background:var(--field);color:var(--fg);text-align:left;margin-bottom:8px;font-weight:600}
+.mi.on{background:var(--btn);color:#fff}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:10}
 .ov.show{display:flex}
 .sh{background:var(--card);width:100%;border-radius:26px 26px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
@@ -65,7 +68,9 @@ canvas{max-width:100%}
 </head>
 <body>
 
+<div id="pgMain">
 <div class="hero">
+  <button class="dots burger" data-menu aria-label="Menyu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <div class="lbl">Umumiy ostatka (ishxonada)</div>
   <button class="dots" data-edit="settings" aria-label="Sozlamalar"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
   <div class="numrow"><div class="num" id="total">—</div><button class="pen" data-edit="total" aria-label="O'zgartirish"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button></div>
@@ -93,6 +98,9 @@ canvas{max-width:100%}
 
 <h2>Oxirgi yozuvlar</h2>
 <div class="card" id="list"></div>
+</div>
+
+<div id="pgList" style="display:none"></div>
 
 <div class="ov" id="ov"><div class="sh" id="sh"></div></div>
 
@@ -121,6 +129,12 @@ const COLORS = ['#7c5cff', '#14b8a6', '#f59e0b'];
 
 let cfg = null;       // {baseDate, total0, daily, salary, branches:[{id,name,ostatka}]}
 let pays = [];        // [{id, d, b, a}]
+let lists = { debt: [], extra: [] };   // qarzlarim va qo'shimcha daromad: [{id, t, a, d}]
+let page = 'main';
+const PAGES = {
+  debt: { title: 'Qarzlarim', icon: '💸', who: 'Kimga / nima uchun', ok: "To'landi", add: "Qarz qo'shish" },
+  extra: { title: "Qo'shimcha daromad", icon: '➕', who: 'Qayerdan / nima uchun', ok: "O'chirish", add: "Daromad qo'shish" },
+};
 let sel = null;       // tanlangan filial yoki SALARY
 const SALARY = '_salary';   // 'Oylik olindi': umumiy ostatkadan ayriladi, filiallarga tegmaydi
 // ostatka'lar baseDate kuniga tegishli; undan keyingi olingan pullar ularni kamaytiradi
@@ -135,6 +149,16 @@ async function load() {
   const months = JSON.parse(await store.get('months') || '[]');
   pays = [];
   for (const m of months) pays.push(...JSON.parse(await store.get('p_' + m) || '[]'));
+  for (const k in lists) {
+    lists[k] = [];
+    for (const m of JSON.parse(await store.get(k + '_m') || '[]')) lists[k].push(...JSON.parse(await store.get(k + '_' + m) || '[]'));
+  }
+}
+// ro'yxatlar ham oylar bo'yicha bo'lak-bo'lak saqlanadi
+async function saveList(k, ...months) {
+  const ms = [...new Set([...JSON.parse(await store.get(k + '_m') || '[]'), ...months])].sort();
+  await store.set(k + '_m', JSON.stringify(ms));
+  for (const m of months) await store.set(k + '_' + m, JSON.stringify(lists[k].filter(x => x.d.startsWith(m))));
 }
 async function persist(month) {
   await store.set('cfg', JSON.stringify(cfg));
@@ -168,6 +192,7 @@ function ring(pct, color) {
 }
 
 function render() {
+  if (page !== 'main') return renderList();
   const n = cfg.branches.length;
   const left = cfg.branches.map(b => debtAt(b, today()));
   const branchesLeft = left.reduce((a, b) => a + b, 0);
@@ -199,6 +224,48 @@ function render() {
   }).join('') : '<div class="hint">Hali yozuv yo\'q</div>';
 
   charts(left);
+}
+
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+function renderList() {
+  const P = PAGES[page], arr = [...lists[page]].sort((a, b) => b.d.localeCompare(a.d) || b.id - a.id);
+  const sum = xs => xs.reduce((s, x) => s + x.a, 0), all = sum(arr);
+  const big = page === 'extra' ? sum(arr.filter(x => x.d.startsWith(today().slice(0, 7)))) : all;
+  const lbl = page === 'extra' ? "Shu oy qo'shimcha daromad" : 'Jami qarzlarim';
+  const chip = page === 'extra' ? `Jami ${fmt(all)}` : `${arr.length} ta qarz`;
+  document.getElementById('pgList').innerHTML = `<div class="hero" style="padding-bottom:22px">
+      <button class="dots burger" data-menu aria-label="Menyu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <div class="lbl">${P.title}</div>
+      <div class="numrow"><div class="num">${fmt(big)} <small>so'm</small></div></div>
+      <div class="chips"><span class="chip">${lbl}</span><span class="chip">${chip}</span></div></div>
+    <h2>${P.add}</h2>
+    <div class="card">
+      <input id="lT" type="text" placeholder="${P.who}">
+      <input id="lA" class="amount" type="number" inputmode="numeric" placeholder="100 000">
+      <input id="lD" type="date" value="${today()}">
+      <button data-lad>Saqlash</button>
+      <div class="hint" id="lMsg" style="margin-top:8px;min-height:18px;text-align:center"></div>
+    </div>
+    <h2>Ro'yxat</h2>
+    <div class="card">${arr.length ? arr.map(x => `<div class="item"><div style="min-width:0"><b>${fmt(x.a)}</b> · ${esc(x.t)}<div class="hint">${x.d}</div></div>
+      <div style="display:flex;gap:6px;align-items:center"><button class="pen" data-edit="l:${x.id}" aria-label="O'zgartirish"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="ghost" data-ldel="${x.id}">${P.ok}</button></div></div>`).join('') : '<div class="hint">Hali yozuv yo\'q</div>'}</div>`;
+}
+
+function showPage(p) {
+  page = p;
+  document.getElementById('pgMain').style.display = p === 'main' ? '' : 'none';
+  document.getElementById('pgList').style.display = p === 'main' ? 'none' : '';
+  window.scrollTo(0, 0); render();
+}
+
+function openMenu() {
+  const ov = document.getElementById('ov'), sh = document.getElementById('sh');
+  const items = [['main', '🏢', 'Ishxona qarzi'], ['debt', '💸', 'Qarzlarim'], ['extra', '➕', "Qo'shimcha daromad"]];
+  sh.innerHTML = '<h3>Menyu</h3>' + items.map(([id, ic, nm]) => `<button class="mi ${id === page ? 'on' : ''}" data-go="${id}"><span>${ic}</span>${nm}</button>`).join('') + '<button class="cancel" id="sfCancel">Yopish</button>';
+  ov.classList.add('show');
+  ov.onclick = e => { if (e.target === ov) ov.classList.remove('show'); };
+  document.getElementById('sfCancel').onclick = () => ov.classList.remove('show');
 }
 
 // ---- grafiklar ----
@@ -280,6 +347,10 @@ function edit(what) {
     const b = cfg.branches.find(x => x.id === what.slice(2)), left = debtAt(b, today());
     sheet(b.name + ': qolgan qarz', [{ id: 'v', label: "Hozirgi summa (so'm)", type: 'number', value: Math.round(left) }],
       v => { b.ostatka = +v.v - cfg.daily * daysPassed() + paid(b.id); });
+  } else if (what.startsWith('l:')) {
+    const x = lists[page].find(y => y.id == what.slice(2)), k = page;
+    sheet("Yozuvni o'zgartirish", [{ id: 't', label: PAGES[k].who, type: 'text', value: esc(x.t) }, { id: 'a', label: "Summa (so'm)", type: 'number', value: x.a }, { id: 'd', label: 'Sana', type: 'date', value: x.d }],
+      v => { const old = x.d.slice(0, 7); x.t = v.t; x.a = +v.a; x.d = v.d; return saveList(k, old, x.d.slice(0, 7)); });
   } else if (what.startsWith('p:')) {
     const p = pays.find(x => x.id == what.slice(2));
     sheet('Yozuvni o\'zgartirish', [{ id: 'a', label: "Olingan summa (so'm)", type: 'number', value: p.a }, { id: 'd', label: 'Sana', type: 'date', value: p.d }],
@@ -293,6 +364,18 @@ async function persistMonths(...ms) { for (const m of ms) await persist(m); }
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.edit) { edit(t.dataset.edit); return; }
+  if (t.dataset.menu !== undefined) { openMenu(); return; }
+  if (t.dataset.go) { document.getElementById('ov').classList.remove('show'); showPage(t.dataset.go); return; }
+  if (t.dataset.ldel) {
+    const k = page, x = lists[k].find(y => y.id == t.dataset.ldel); lists[k] = lists[k].filter(y => y.id != x.id);
+    await saveList(k, x.d.slice(0, 7)); render(); return;
+  }
+  if (t.dataset.lad !== undefined) {
+    const k = page, ti = document.getElementById('lT').value.trim(), a = +document.getElementById('lA').value, d = document.getElementById('lD').value || today();
+    if (!ti || !(a > 0)) { document.getElementById('lMsg').textContent = 'Nomi va summani yozing'; return; }
+    lists[k].push({ id: Date.now(), t: ti, a, d });
+    await saveList(k, d.slice(0, 7)); render(); document.getElementById('lMsg').textContent = '✅ Saqlandi'; tg?.HapticFeedback?.notificationOccurred('success'); return;
+  }
   if (t.dataset.b) { sel = t.dataset.b; document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b === t)); tg?.HapticFeedback?.selectionChanged(); }
   if (t.dataset.a) document.getElementById('fAmount').value = t.dataset.a;
   if (t.dataset.del) {
